@@ -11,6 +11,7 @@ from . import models
 from .auth import router as auth_router
 from .commerce import router as commerce_router
 from .mcp_server import mcp, mcp_asgi_app
+from .seed import seed_database
 
 
 Base.metadata.create_all(bind=engine)
@@ -21,6 +22,9 @@ FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Load restaurant and dish data into the database
+    seed_database()
+
     async with mcp.session_manager.run():
         yield
 
