@@ -1,0 +1,11 @@
+
+fastapi
+uvicorn[standard]
+sqlalchemy
+pydantic
+python-dotenv
+google-genai
+mcp>=1.28,<2
+httpx
+pytest
+python-multipart
