@@ -1,7 +1,10 @@
 
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from .database import Base, engine
 from . import models
@@ -11,6 +14,9 @@ from .mcp_server import mcp, mcp_asgi_app
 
 
 Base.metadata.create_all(bind=engine)
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
 
 @asynccontextmanager
@@ -32,14 +38,12 @@ app.include_router(commerce_router)
 
 @app.get("/")
 def home():
-    return {
-        "message": "Welcome to Twiggy Genie!",
-        "status": "running",
-    }
+    return FileResponse(FRONTEND_DIR / "index.html")
 
 
 @app.get("/health")
 def health():
     return {"status": "healthy"}
+
 
 app.mount("/mcp", mcp_asgi_app)

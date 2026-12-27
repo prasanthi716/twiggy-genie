@@ -1,0 +1,744 @@
+﻿
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Twiggy Genie | Food Ordering</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:#fffaf3;color:#29251f}
+header{background:#183d32;color:white;padding:20px 7%;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:25px;font-weight:bold}
+header span{color:#f6b94a}
+main{max-width:1100px;margin:35px auto;padding:0 20px}
+.hero{background:#e7f0e7;padding:35px;border-radius:18px;margin-bottom:25px}
+h1{font-size:36px;margin:0 0 10px}
+h2{color:#183d32}
+.panel{background:white;border:1px solid #eee4d8;padding:24px;border-radius:15px;margin:20px 0}
+input,select{padding:12px;border:1px solid #d8d0c6;border-radius:8px;width:100%;margin:7px 0 14px;font-size:15px}
+button{background:#e77b36;color:white;border:0;border-radius:8px;padding:12px 18px;cursor:pointer;font-weight:bold;margin:5px}
+button:hover{background:#c95d24}
+button:disabled{opacity:.6;cursor:not-allowed}
+.secondary{background:#183d32}
+.secondary:hover{background:#285b4c}
+.danger{background:#b83232}
+.danger:hover{background:#922424}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:15px}
+.item{border:1px solid #eee4d8;padding:17px;border-radius:12px;background:#fff}
+.item h3{margin-top:0}
+.muted{color:#777;font-size:14px}
+#message{padding:12px;border-radius:8px;margin:12px 0;display:none}
+.success{background:#e2f4e5;color:#205b2d}
+.error{background:#ffe8e5;color:#922d20}
+.hidden{display:none}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>*{flex:1;min-width:150px}
+footer{text-align:center;padding:30px;color:#777}
+</style>
+</head>
+
+<body>
+
+<header>
+ <div class="logo">🌿 Twiggy <span>Genie</span></div>
+ <div id="account">Food, made easy.</div>
+</header>
+
+<main>
+
+ <section class="hero">
+  <h1>Your cravings, our magic.</h1>
+  <p>Discover restaurants, explore menus and order your favourite food.</p>
+ </section>
+
+ <div id="message"></div>
+
+ <section class="panel" id="auth">
+  <h2>Welcome to Twiggy Genie</h2>
+
+  <div class="row">
+   <button onclick="showLogin()">Login</button>
+   <button class="secondary" onclick="showRegister()">Create account</button>
+  </div>
+
+  <form id="loginForm">
+   <h3>Login</h3>
+   <input id="loginEmail" type="email" placeholder="Email address" required>
+   <input id="loginPassword" type="password" placeholder="Password" required>
+   <button type="submit">Login</button>
+  </form>
+
+  <form id="registerForm" class="hidden">
+   <h3>Create your account</h3>
+   <input id="regName" placeholder="Full name" required>
+   <input id="regEmail" type="email" placeholder="Email address" required>
+   <input id="regPassword" type="password" minlength="6" placeholder="Password (minimum 6 characters)" required>
+   <input id="regAddress" placeholder="Delivery address" required>
+   <input id="regCity" placeholder="City (e.g. Hyderabad)" required>
+
+   <div class="row">
+    <select id="regDiet">
+     <option value="veg">Vegetarian</option>
+     <option value="nonveg">Non-vegetarian</option>
+     <option value="jain">Jain</option>
+     <option value="eggetarian">Eggetarian</option>
+    </select>
+
+    <input id="regBudget" type="number" min="1" value="500" placeholder="Budget in ₹">
+   </div>
+
+   <button type="submit">Register</button>
+  </form>
+ </section>
+
+ <section id="shop" class="hidden">
+
+  <section class="panel">
+   <div class="row">
+    <div>
+     <h2>Find restaurants</h2>
+     <p class="muted">Search by city and cuisine.</p>
+    </div>
+
+    <div style="text-align:right">
+     <button class="secondary" onclick="loadCart()">🛒 View cart</button>
+     <button onclick="logout()">Logout</button>
+    </div>
+   </div>
+
+   <form id="searchForm">
+    <div class="row">
+     <input id="city" placeholder="City">
+     <input id="cuisine" placeholder="Cuisine (optional)">
+     <input id="maxPrice" type="number" placeholder="Maximum dish price (optional)">
+    </div>
+
+    <label>
+     <input id="vegOnly" type="checkbox" style="width:auto">
+     Vegetarian restaurants only
+    </label>
+
+    <button type="submit">Search restaurants</button>
+   </form>
+  </section>
+
+  <section class="panel">
+   <h2>Restaurants</h2>
+   <div id="restaurants" class="grid">Search for restaurants to get started.</div>
+  </section>
+
+  <section class="panel hidden" id="menuPanel">
+   <h2 id="menuTitle">Menu</h2>
+   <div id="menu" class="grid"></div>
+  </section>
+
+  <section class="panel hidden" id="cartPanel">
+   <h2>Your cart</h2>
+   <div id="cartItems"></div>
+   <h3 id="cartTotal"></h3>
+   <button onclick="previewOrder()">Review order</button>
+   <button class="secondary" onclick="clearCart()">Clear cart</button>
+  </section>
+
+  <section class="panel hidden" id="previewPanel">
+   <h2>Order review</h2>
+   <div id="previewDetails"></div>
+   <button onclick="placeOrder()">Confirm and place order</button>
+  </section>
+
+  <section class="panel">
+   <h2>Track an order</h2>
+
+   <input id="orderId" placeholder="Enter your order ID">
+
+   <button onclick="trackOrder()">Track order</button>
+
+   <div id="trackingResult"></div>
+
+   <button
+    id="cancelOrderBtn"
+    class="danger hidden"
+    onclick="cancelOrder()">
+    Cancel order
+   </button>
+  </section>
+
+ </section>
+
+</main>
+
+<footer>© 2026 Twiggy Genie · Powered by FastAPI and MCP</footer>
+
+<script>
+
+let token = localStorage.getItem("twiggy_token");
+let confirmationId = null;
+let trackedOrderId = null;
+let trackedOrderStatus = null;
+
+const $ = id => document.getElementById(id);
+
+const api = async (path, method="GET", body=null) => {
+
+ const options = {method, headers:{}};
+
+ if(token){
+  options.headers.Authorization = "Bearer " + token;
+ }
+
+ if(body){
+  options.headers["Content-Type"]="application/json";
+  options.body=JSON.stringify(body);
+ }
+
+ const response = await fetch("/api"+path, options);
+ const data = await response.json();
+
+ if(!response.ok){
+  throw new Error(data.detail || data.message || "Request failed");
+ }
+
+ return data;
+};
+
+function message(text,error=false){
+
+ $("message").textContent=text;
+ $("message").className=error?"error":"success";
+ $("message").style.display="block";
+
+ window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function showLogin(){
+
+ $("loginForm").classList.remove("hidden");
+ $("registerForm").classList.add("hidden");
+}
+
+function showRegister(){
+
+ $("registerForm").classList.remove("hidden");
+ $("loginForm").classList.add("hidden");
+}
+
+function updateView(){
+
+ $("auth").classList.toggle("hidden",!!token);
+ $("shop").classList.toggle("hidden",!token);
+
+ $("account").textContent=token
+  ?"Signed in · Twiggy Genie"
+  :"Food, made easy.";
+
+ if(token){
+  $("city").value ||= "Hyderabad";
+  searchRestaurants();
+ }
+}
+
+function logout(){
+
+ token=null;
+
+ localStorage.removeItem("twiggy_token");
+
+ updateView();
+
+ message("You have logged out.");
+}
+
+$("loginForm").addEventListener("submit",async e=>{
+
+ e.preventDefault();
+
+ try{
+
+  const data=await api(
+   "/auth/login",
+   "POST",
+   {
+    email:$("loginEmail").value,
+    password:$("loginPassword").value
+   }
+  );
+
+  token=data.token;
+
+  localStorage.setItem("twiggy_token",token);
+
+  updateView();
+
+  message("Welcome back!");
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+});
+
+$("registerForm").addEventListener("submit",async e=>{
+
+ e.preventDefault();
+
+ try{
+
+  const data=await api(
+   "/auth/register",
+   "POST",
+   {
+    name:$("regName").value,
+    email:$("regEmail").value,
+    password:$("regPassword").value,
+    address:$("regAddress").value,
+    city:$("regCity").value,
+    diet:$("regDiet").value,
+    allergens:[],
+    budget:Number($("regBudget").value)
+   }
+  );
+
+  token=data.token;
+
+  localStorage.setItem("twiggy_token",token);
+
+  $("city").value=$("regCity").value;
+
+  updateView();
+
+  message("Account created successfully!");
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+});
+
+$("searchForm").addEventListener("submit",e=>{
+
+ e.preventDefault();
+
+ searchRestaurants();
+
+});
+
+async function searchRestaurants(){
+
+ try{
+
+  const params=new URLSearchParams();
+
+  if($("city").value){
+   params.set("city",$("city").value);
+  }
+
+  if($("cuisine").value){
+   params.set("cuisine",$("cuisine").value);
+  }
+
+  if($("maxPrice").value){
+   params.set("max_price",$("maxPrice").value);
+  }
+
+  if($("vegOnly").checked){
+   params.set("veg","true");
+  }
+
+  const data=await api("/restaurants?"+params.toString());
+
+  $("restaurants").innerHTML="";
+
+  if(!data.restaurants.length){
+
+   $("restaurants").textContent="No restaurants found. Try another search.";
+
+   return;
+  }
+
+  data.restaurants.forEach(r=>{
+
+   const card=document.createElement("div");
+
+   card.className="item";
+
+   card.innerHTML=`
+    <h3>${safe(r.name)}</h3>
+    <p>${safe(r.cuisine||"Various cuisines")} · ${safe(r.city)}</p>
+    <p>⭐ ${r.rating} · ${r.is_open?"Open":"Closed"}</p>
+    <button>Explore menu</button>
+   `;
+
+   card.querySelector("button").onclick=()=>loadMenu(r.id,r.name);
+
+   $("restaurants").appendChild(card);
+
+  });
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+}
+
+async function loadMenu(id,name){
+
+ try{
+
+  const data=await api(
+   "/restaurants/"+encodeURIComponent(id)+"/menu"
+  );
+
+  $("menuTitle").textContent="Menu · "+name;
+
+  $("menu").innerHTML="";
+
+  data.dishes.forEach(d=>{
+
+   const card=document.createElement("div");
+
+   card.className="item";
+
+   card.innerHTML=`
+    <h3>${safe(d.name)}</h3>
+    <p>₹${d.price} · ⭐ ${d.rating||"N/A"}</p>
+    <p class="muted">${safe(d.veg_type||"")} · ${d.prep_minutes||"-"} min</p>
+    <button>Add to cart</button>
+   `;
+
+   card.querySelector("button").onclick=()=>addToCart(d.id);
+
+   $("menu").appendChild(card);
+
+  });
+
+  $("menuPanel").classList.remove("hidden");
+
+  $("menuPanel").scrollIntoView({behavior:"smooth"});
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+}
+
+async function addToCart(id){
+
+ try{
+
+  await api(
+   "/cart/items",
+   "POST",
+   {dish_id:id,quantity:1}
+  );
+
+  message("Dish added to cart.");
+
+  loadCart();
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+}
+
+async function loadCart(){
+
+ try{
+
+  const data=await api("/cart");
+
+  $("cartItems").innerHTML="";
+
+  if(!data.items.length){
+
+   $("cartItems").textContent="Your cart is empty.";
+
+  }
+
+  data.items.forEach(item=>{
+
+   const p=document.createElement("p");
+
+   p.textContent=
+    `${item.dish_name} × ${item.quantity} — ₹${item.line_total}`;
+
+   $("cartItems").appendChild(p);
+
+  });
+
+  $("cartTotal").textContent=
+   "Total: ₹"+data.total_amount+" | Budget: ₹"+data.budget;
+
+  $("cartPanel").classList.remove("hidden");
+
+  $("cartPanel").scrollIntoView({behavior:"smooth"});
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+}
+
+async function clearCart(){
+
+ try{
+
+  await api("/cart","DELETE");
+
+  $("cartItems").textContent="Your cart is empty.";
+
+  $("cartTotal").textContent="Total: ₹0";
+
+  $("previewPanel").classList.add("hidden");
+
+  message("Cart cleared.");
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+}
+
+async function previewOrder(){
+
+ try{
+
+  const data=await api("/orders/preview","POST");
+
+  confirmationId=data.confirmation_id;
+
+  $("previewDetails").innerHTML="";
+
+  data.items.forEach(i=>{
+
+   const p=document.createElement("p");
+
+   p.textContent=
+    `${i.dish_name} × ${i.quantity} — ₹${i.unit_price*i.quantity}`;
+
+   $("previewDetails").appendChild(p);
+
+  });
+
+  const total=document.createElement("h3");
+
+  total.textContent="Total: ₹"+data.total_amount;
+
+  $("previewDetails").appendChild(total);
+
+  const note=document.createElement("p");
+
+  note.textContent=data.within_budget
+   ?"Within your budget."
+   :"This order exceeds your saved budget.";
+
+  $("previewDetails").appendChild(note);
+
+  if(data.requires_extra_confirmation){
+
+   const extra=document.createElement("p");
+
+   extra.textContent=
+    "This order exceeds ₹2,000 and needs extra confirmation.";
+
+   $("previewDetails").appendChild(extra);
+
+  }
+
+  $("previewPanel").classList.remove("hidden");
+
+  $("previewPanel").scrollIntoView({behavior:"smooth"});
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+}
+
+async function placeOrder(){
+
+ if(!confirmationId){
+
+  message("Please review your order again.",true);
+
+  return;
+ }
+
+ if(!confirm("Do you want to place this order?")){
+
+  return;
+ }
+
+ try{
+
+  const data=await api(
+   "/orders/place",
+   "POST",
+   {
+    confirmation_id:confirmationId,
+    confirm_over_2000:true
+   }
+  );
+
+  confirmationId=null;
+
+  $("previewPanel").classList.add("hidden");
+
+  $("orderId").value=data.order_id;
+
+  message("Order placed! Your order ID is "+data.order_id);
+
+  loadCart();
+
+  trackOrder();
+
+ }catch(err){
+
+  message(err.message,true);
+ }
+
+}
+
+// TRACK ORDER
+
+async function trackOrder(){
+
+ try{
+
+  const id=$("orderId").value.trim();
+
+  if(!id){
+
+   throw new Error("Enter an order ID.");
+  }
+
+  const data=await api(
+   "/orders/"+encodeURIComponent(id)
+  );
+
+  trackedOrderId=id;
+
+  trackedOrderStatus=data.status;
+
+  $("trackingResult").textContent=
+   "Status: "+data.status+
+   " · Total: ₹"+data.total_amount+
+   " · Delivery: "+data.delivery_address;
+
+  const canCancel=
+   data.status==="PLACED" ||
+   data.status==="ACCEPTED";
+
+  $("cancelOrderBtn").classList.toggle("hidden",!canCancel);
+
+ }catch(err){
+
+  trackedOrderId=null;
+
+  trackedOrderStatus=null;
+
+  $("cancelOrderBtn").classList.add("hidden");
+
+  message(err.message,true);
+ }
+
+}
+
+// CANCEL ORDER
+
+async function cancelOrder(){
+
+ if(!trackedOrderId){
+
+  message("Please track an order first.",true);
+
+  return;
+ }
+
+ if(
+  trackedOrderStatus!=="PLACED" &&
+  trackedOrderStatus!=="ACCEPTED"
+ ){
+
+  message("This order can no longer be cancelled.",true);
+
+  $("cancelOrderBtn").classList.add("hidden");
+
+  return;
+ }
+
+ const confirmed=confirm(
+  "Are you sure you want to cancel this order?"
+ );
+
+ if(!confirmed){
+
+  return;
+ }
+
+ const button=$("cancelOrderBtn");
+
+ button.disabled=true;
+
+ try{
+
+  const data=await api(
+   "/orders/"+encodeURIComponent(trackedOrderId)+"/cancel",
+   "POST"
+  );
+
+  trackedOrderStatus=data.status;
+
+  $("trackingResult").textContent=
+   "Status: "+data.status+
+   " · Order ID: "+data.order_id;
+
+  button.classList.add("hidden");
+
+  message("Order cancelled successfully.");
+
+ }catch(err){
+
+  message(err.message,true);
+
+ }finally{
+
+  button.disabled=false;
+
+ }
+
+}
+
+// ESCAPE HTML
+
+function safe(value){
+
+ return String(value??"").replace(
+  /[&<>"']/g,
+  c=>({
+   "&":"&amp;",
+   "<":"&lt;",
+   ">":"&gt;",
+   '"':"&quot;",
+   "'":"&#39;"
+  }[c])
+ );
+
+}
+
+updateView();
+
+</script>
+
+</body>
+</html>

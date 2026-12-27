@@ -1,4 +1,5 @@
-﻿import pytest
+﻿
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -108,13 +109,16 @@ def auth_headers(test_environment):
     return {"Authorization": f"Bearer {token}"}
 
 
+# Test homepage
 def test_home_endpoint(test_environment):
     response = test_environment.get("/")
 
     assert response.status_code == 200
-    assert response.json()["status"] == "running"
+    assert "text/html" in response.headers["content-type"]
+    assert "<html" in response.text.lower()
 
 
+# Test health endpoint
 def test_health_endpoint(test_environment):
     response = test_environment.get("/health")
 
@@ -122,6 +126,7 @@ def test_health_endpoint(test_environment):
     assert response.json()["status"] == "healthy"
 
 
+# Test registration and login
 def test_register_and_login(test_environment):
     registration = test_environment.post(
         "/api/auth/register",
@@ -152,6 +157,7 @@ def test_register_and_login(test_environment):
     assert "token" in login.json()
 
 
+# Test incorrect password
 def test_login_rejects_wrong_password(test_environment):
     test_environment.post(
         "/api/auth/register",
@@ -178,6 +184,7 @@ def test_login_rejects_wrong_password(test_environment):
     assert response.status_code == 401
 
 
+# Test restaurant search and vegetarian menu
 def test_restaurant_search_and_vegetarian_menu(
     test_environment, auth_headers
 ):
@@ -199,11 +206,13 @@ def test_restaurant_search_and_vegetarian_menu(
     dishes = menu.json()["dishes"]
 
     assert any(dish["name"] == "Idli" for dish in dishes)
+
     assert not any(
         dish["name"] == "Chicken Curry" for dish in dishes
     )
 
 
+# Test vegetarian user cannot add nonvegetarian dish
 def test_cart_rejects_nonvegetarian_dish(
     test_environment, auth_headers
 ):
@@ -216,6 +225,7 @@ def test_cart_rejects_nonvegetarian_dish(
     assert response.status_code == 400
 
 
+# Test invalid quantity
 def test_cart_rejects_invalid_quantity(
     test_environment, auth_headers
 ):
@@ -228,6 +238,7 @@ def test_cart_rejects_invalid_quantity(
     assert response.status_code == 422
 
 
+# Test order preview, placement, tracking and cancellation
 def test_order_preview_place_track_and_cancel(
     test_environment, auth_headers
 ):
@@ -295,6 +306,7 @@ def test_order_preview_place_track_and_cancel(
     assert cancel.json()["status"] == "CANCELLED"
 
 
+# Test protected endpoint rejects missing token
 def test_protected_endpoint_rejects_missing_token(
     test_environment
 ):

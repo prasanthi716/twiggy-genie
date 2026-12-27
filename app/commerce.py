@@ -2,7 +2,7 @@
 import uuid
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -23,6 +23,10 @@ from .auth import get_current_user
 router = APIRouter(prefix="/api", tags=["Commerce"])
 
 
+# =========================
+# REQUEST MODELS
+# =========================
+
 class AddCartItemRequest(BaseModel):
     dish_id: str
     quantity: int = Field(default=1, ge=1, le=20)
@@ -37,12 +41,21 @@ class PlaceOrderRequest(BaseModel):
     confirm_over_2000: bool = False
 
 
+# =========================
+# HELPER FUNCTIONS
+# =========================
 
 def normalize(value):
     if value is None:
         return ""
-    return str(value).strip().lower().replace("_", "-").replace(" ", "-")
 
+    return (
+        str(value)
+        .strip()
+        .lower()
+        .replace("_", "-")
+        .replace(" ", "-")
+    )
 
 
 def is_dish_allowed(dish: Dish, user: User) -> bool:
@@ -62,7 +75,13 @@ def is_dish_allowed(dish: Dish, user: User) -> bool:
             return False
 
     elif diet == "eggetarian":
-        if veg_type in ["nonveg", "non-veg", "meat", "chicken", "fish"]:
+        if veg_type in [
+            "nonveg",
+            "non-veg",
+            "meat",
+            "chicken",
+            "fish"
+        ]:
             return False
 
     user_allergens = {
@@ -77,7 +96,6 @@ def is_dish_allowed(dish: Dish, user: User) -> bool:
         return False
 
     return True
-
 
 
 def get_user_cart(db: Session, user: User):
@@ -100,6 +118,7 @@ def get_user_cart(db: Session, user: User):
 
 
 def get_cart_items(db: Session, cart: Cart):
+
     return db.query(CartItem).filter(
         CartItem.cart_id == cart.id
     ).all()
@@ -163,6 +182,9 @@ def create_cart_snapshot(db: Session, user: User, cart: Cart):
     return snapshot, round(total, 2), restaurant_id
 
 
+# =========================
+# RESTAURANT SEARCH
+# =========================
 
 @router.get("/restaurants")
 def search_restaurants(
@@ -199,19 +221,32 @@ def search_restaurants(
 
     for restaurant in restaurants:
 
+        # Vegetarian filter:
+        # Include restaurants offering at least one
+        # vegetarian dish allowed for this user.
+
         if veg:
+
             allowed_dishes = db.query(Dish).filter(
                 Dish.restaurant_id == restaurant.id
             ).all()
 
-            if not any(
+            has_vegetarian_dish = any(
                 is_dish_allowed(dish, user)
-                and normalize(dish.veg_type) in ["veg", "vegetarian"]
+                and normalize(dish.veg_type) in [
+                    "veg",
+                    "vegetarian"
+                ]
                 for dish in allowed_dishes
-            ):
+            )
+
+            if not has_vegetarian_dish:
                 continue
 
+        # Maximum dish price filter
+
         if max_price is not None:
+
             affordable = db.query(Dish).filter(
                 Dish.restaurant_id == restaurant.id,
                 Dish.price <= max_price
@@ -239,6 +274,10 @@ def search_restaurants(
     }
 
 
+# =========================
+# RESTAURANT MENU
+# =========================
+
 @router.get("/restaurants/{restaurant_id}/menu")
 def get_menu(
     restaurant_id: str,
@@ -262,6 +301,7 @@ def get_menu(
     for dish in dishes:
 
         if is_dish_allowed(dish, user):
+
             results.append({
                 "id": dish.id,
                 "name": dish.name,
@@ -282,6 +322,10 @@ def get_menu(
         "dishes": results
     }
 
+
+# =========================
+# ADD TO CART
+# =========================
 
 @router.post("/cart/items")
 def add_to_cart(
@@ -314,14 +358,21 @@ def add_to_cart(
         )
 
     cart = get_user_cart(db, user)
-
     existing_items = get_cart_items(db, cart)
 
     # Only one restaurant per cart
+
     if existing_items:
+
         existing_dish = db.query(Dish).filter(
             Dish.id == existing_items[0].dish_id
         ).first()
+
+        if not existing_dish:
+            raise HTTPException(
+                400,
+                "An existing cart item is unavailable"
+            )
 
         if existing_dish.restaurant_id != dish.restaurant_id:
             raise HTTPException(
@@ -335,6 +386,7 @@ def add_to_cart(
     ).first()
 
     if item:
+
         if item.quantity + request.quantity > 20:
             raise HTTPException(
                 400,
@@ -344,6 +396,7 @@ def add_to_cart(
         item.quantity += request.quantity
 
     else:
+
         item = CartItem(
             cart_id=cart.id,
             dish_id=dish.id,
@@ -360,6 +413,11 @@ def add_to_cart(
         "quantity": item.quantity
     }
 
+
+# =========================
+# VIEW CART
+# =========================
+
 @router.get("/cart")
 def view_cart(
     db: Session = Depends(get_db),
@@ -367,7 +425,6 @@ def view_cart(
 ):
 
     cart = get_user_cart(db, user)
-
     items = get_cart_items(db, cart)
 
     results = []
@@ -403,6 +460,10 @@ def view_cart(
         "within_budget": total <= user.budget
     }
 
+
+# =========================
+# UPDATE CART ITEM
+# =========================
 
 @router.put("/cart/items/{dish_id}")
 def update_cart_item(
@@ -459,6 +520,10 @@ def update_cart_item(
     }
 
 
+# =========================
+# CLEAR CART
+# =========================
+
 @router.delete("/cart")
 def clear_cart(
     db: Session = Depends(get_db),
@@ -477,6 +542,10 @@ def clear_cart(
         "message": "Cart cleared successfully"
     }
 
+
+# =========================
+# PREVIEW ORDER
+# =========================
 
 @router.post("/orders/preview")
 def preview_order(
@@ -529,6 +598,10 @@ def preview_order(
         "expires_in_minutes": 10
     }
 
+
+# =========================
+# PLACE ORDER
+# =========================
 
 @router.post("/orders/place")
 def place_order(
@@ -610,6 +683,12 @@ def place_order(
             Dish.id == item.dish_id
         ).first()
 
+        if not dish:
+            raise HTTPException(
+                400,
+                "A dish in your cart is no longer available"
+            )
+
         db.add(OrderItem(
             order_id=order.id,
             dish_id=dish.id,
@@ -631,6 +710,10 @@ def place_order(
         "total_amount": order.total_amount
     }
 
+
+# =========================
+# TRACK ORDER
+# =========================
 
 @router.get("/orders/{order_id}")
 def track_order(
@@ -668,6 +751,10 @@ def track_order(
     }
 
 
+# =========================
+# CANCEL ORDER
+# =========================
+
 @router.post("/orders/{order_id}/cancel")
 def cancel_order(
     order_id: str,
@@ -699,6 +786,10 @@ def cancel_order(
         "status": order.status
     }
 
+
+# =========================
+# SIMULATE ORDER STATUS
+# =========================
 
 @router.post("/orders/{order_id}/simulate")
 def simulate_order_status(
