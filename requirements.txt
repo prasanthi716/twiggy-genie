@@ -9,3 +9,4 @@ mcp>=1.28,<2
 httpx
 pytest
 python-multipart
+psycopg2-binary
